@@ -84,6 +84,7 @@ Run `bash linux/build.sh` on any x86-64 Debian or Ubuntu with `python3-venv`, or
    - Alternatively, with USB debugging on: `pwsh android\build.ps1 -Install`.
 2. Plug the camera into the phone's USB-C port, with an OTG adapter if needed.
 3. Android asks whether to open IRCam. Tick *always* and accept.
+4. Allow the **Camera** permission when IRCam asks. Android only gives apps access to a USB camera if they hold this permission. IRCam does not use the phone's own cameras. If you refused it, tap the message on screen to open IRCam's settings and allow it there.
 
 ### Use
 - The buttons along the top are: palette, rotate, flip, °C/°F, markers, smooth, lock range, snapshot and record.

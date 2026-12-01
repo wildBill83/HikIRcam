@@ -1,20 +1,24 @@
 package app.ircam
 
+import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -38,6 +42,7 @@ class MainActivity : Activity() {
     companion object {
         private const val ACTION_USB_PERMISSION = "app.ircam.USB_PERMISSION"
         private const val WARMUP_MS = 2000L
+        private const val REQ_CAMERA = 1
     }
 
     private lateinit var usb: UsbManager
@@ -49,6 +54,8 @@ class MainActivity : Activity() {
 
     private var cam: HikThermalCamera? = null
     private var permissionAsked = false
+    private var cameraAsked = false
+    private var cameraDenied = false
     private var started = false
 
     // settings read by the USB thread
@@ -126,7 +133,7 @@ class MainActivity : Activity() {
                 ACTION_USB_PERMISSION -> {
                     permissionAsked = false
                     if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) connect()
-                    else view.placeholder = "USB permission denied.\nReplug the camera to try again."
+                    else view.placeholder = "USB permission denied.\n\nTap to try again, or replug the camera."
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> if (dev != null && HikThermalCamera.matches(dev)) connect()
                 UsbManager.ACTION_USB_DEVICE_DETACHED ->
@@ -149,6 +156,20 @@ class MainActivity : Activity() {
             view.show(null, 0, 0)
             return
         }
+        // Android 9+ refuses USB access to a UVC camera unless the app holds CAMERA,
+        // so ask for it first: without it the USB request below is denied at once.
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            if (!cameraAsked) {
+                cameraAsked = true
+                requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+            }
+            view.placeholder = if (cameraDenied)
+                "Camera permission denied.\n\nAndroid only lets apps read a USB camera\nwith the Camera permission.\n\nTap to open IRCam's settings."
+            else "Allow the Camera permission…\n\nAndroid requires it to read USB cameras.\nIRCam does not use the phone's cameras."
+            view.show(null, 0, 0)
+            return
+        }
+        cameraDenied = false
         if (!usb.hasPermission(dev)) {
             if (!permissionAsked) {
                 permissionAsked = true
@@ -171,6 +192,24 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 ui.post { if (cam === c) disconnect("Cannot open camera: ${e.message}") }
             }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode != REQ_CAMERA) return
+        cameraAsked = false
+        cameraDenied = grantResults.firstOrNull() != PackageManager.PERMISSION_GRANTED
+        connect()
+    }
+
+    /** Tap on the message screen: open settings if the Camera permission was refused, else retry. */
+    private fun onPlaceholderTap() {
+        if (cam != null) return
+        if (cameraDenied && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } else {
+            permissionAsked = false
+            connect()
         }
     }
 
@@ -325,6 +364,7 @@ class MainActivity : Activity() {
         root.addView(HorizontalScrollView(this).apply { addView(bar) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         view = ThermalView(this).apply {
             onTap = { pt -> vs.spot = pt; redraw(); updateStatus() }
+            onPlaceholderTap = ::onPlaceholderTap
         }
         root.addView(view, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         readout = TextView(this).apply { setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER; setPadding(8, 6, 8, 2) }

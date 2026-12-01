@@ -15,6 +15,8 @@ import android.view.View
 class ThermalView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
 
     var onTap: ((Pair<Int, Int>?) -> Unit)? = null   // null = long-press (clear spot)
+    /** Tap while no image is shown (the placeholder message is on screen). */
+    var onPlaceholderTap: (() -> Unit)? = null
     var placeholder = "Waiting for camera…"
         set(value) { field = value; invalidate() }
 
@@ -30,7 +32,8 @@ class ThermalView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? =
     private val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            sensorAt(e.x, e.y)?.let { onTap?.invoke(it) }
+            if (bitmap == null) onPlaceholderTap?.invoke()
+            else sensorAt(e.x, e.y)?.let { onTap?.invoke(it) }
             return true
         }
         override fun onLongPress(e: MotionEvent) { onTap?.invoke(null) }
