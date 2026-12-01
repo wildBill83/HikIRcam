@@ -1,13 +1,13 @@
 # HikIRcam
 
-IRCam is a simple viewer for the HIKMICRO / HTI 256×192 USB thermal camera (USB `2bdf:0102`). There is a Windows app and an Android app.
+IRCam is a simple viewer for the HIKMICRO / HTI 256×192 USB thermal camera (USB `2bdf:0102`). There is a Windows app, a Linux app (.deb) and an Android app.
 
-| | Windows | Android |
-|---|---|---|
-| App | `IRCam.exe` (single file, no install) | `IRCam.apk` (Android 10+) |
-| Build | `pwsh windows\build.ps1` → `dist\IRCam.exe` | `pwsh android\build.ps1` → `dist\IRCam.apk` |
-| Source | [windows/](windows/) (Python, PySide6, libusb) | [android/](android/) (Kotlin, no libraries) |
-| Camera access | WinUSB driver (one-time Zadig setup, see below) | USB-C / OTG, no setup |
+| | Windows | Linux | Android |
+|---|---|---|---|
+| App | `IRCam.exe` (single file, no install) | `ircam_1.0.0_amd64.deb` (Ubuntu 22.04+, Debian 12+) | `IRCam.apk` (Android 10+) |
+| Build | `pwsh windows\build.ps1` → `dist\IRCam.exe` | `pwsh linux\build.ps1` (WSL) or `bash linux/build.sh` → `dist/ircam_*.deb` | `pwsh android\build.ps1` → `dist\IRCam.apk` |
+| Source | [windows/](windows/) (Python, PySide6, libusb) | same source as Windows; packaging in [linux/](linux/) | [android/](android/) (Kotlin, no libraries) |
+| Camera access | WinUSB driver (one-time Zadig setup, see below) | udev rule installed by the .deb, no setup | USB-C / OTG, no setup |
 
 Features in both apps:
 - Live view at 25 fps with Iron, Rainbow, White-hot and Black-hot palettes. Rotate and flip.
@@ -59,6 +59,23 @@ To run from source:
 ```
 
 Diagnostic: `python windows\tools\probe.py` prints the protocol version, the mode, the frame rate and frame sizes, and saves raw frames.
+
+## Linux
+
+### Install
+```
+sudo apt install ./ircam_1.0.0_amd64.deb
+```
+Then plug in the camera (replug it if it was already connected) and start **IRCam** from the app menu, or run `ircam`.
+
+The package installs the app in `/opt/ircam`, a launcher, and a udev rule (`/lib/udev/rules.d/70-ircam.rules`) that lets the logged-in user open the camera without root. While IRCam runs it takes the camera from the `uvcvideo` webcam driver, and gives it back on exit.
+
+Keys and mouse work as on Windows. Snapshots go to `~/Pictures/IRCam` and videos to `~/Videos/IRCam`. Video is MPEG-4 (mp4v) in an .mp4 file, because the Linux OpenCV build has no H.264 encoder.
+
+Uninstall: `sudo apt remove ircam`.
+
+### Build
+Run `bash linux/build.sh` on any x86-64 Debian or Ubuntu with `python3-venv`, or `pwsh linux\build.ps1` from Windows (uses WSL `Ubuntu-22.04`). Build on the oldest distro you want to support: the package needs a glibc at least as new as the build host's (2.35 for Ubuntu 22.04). `IRCAM_VERSION` and `IRCAM_MAINTAINER` override the package version and maintainer.
 
 ## Android
 
