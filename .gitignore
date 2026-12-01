@@ -1,0 +1,10 @@
+dist/
+windows/probe_out/
+__pycache__/
+*.pyc
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+.idea/
+*.iml
