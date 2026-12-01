@@ -1,0 +1,7 @@
+# Linux build. libusb comes from the system (libusb-1.0-0). OpenCV must be the
+# headless wheel: the regular one bundles its own Qt, which breaks PySide6.
+pyusb>=1.2
+numpy>=1.26
+opencv-python-headless>=4.9
+PySide6>=6.6
+pyinstaller>=6.0

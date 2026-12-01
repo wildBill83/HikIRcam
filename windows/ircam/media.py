@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -46,9 +47,10 @@ class Recorder:
         self.size = (width, height)
         self.path = videos_dir() / (_stamp() + ".mp4")
         self.writer: Optional[cv2.VideoWriter] = None
-        # Prefer H.264 through Windows Media Foundation; fall back to MPEG-4 Part 2.
+        # Prefer H.264 through Windows Media Foundation; fall back to MPEG-4 Part 2
+        # (the only MP4 encoder in the pip OpenCV build on Linux).
         attempts = []
-        if hasattr(cv2, "CAP_MSMF"):
+        if sys.platform == "win32" and hasattr(cv2, "CAP_MSMF"):
             attempts.append((cv2.CAP_MSMF, "H264"))
         attempts.append((cv2.CAP_ANY, "mp4v"))
         for api, cc in attempts:

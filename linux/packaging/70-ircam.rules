@@ -1,0 +1,3 @@
+# HIKMICRO / HTI 256x192 USB thermal camera: let the logged-in user (uaccess)
+# and members of plugdev open it for IRCam.
+SUBSYSTEM=="usb", ATTR{idVendor}=="2bdf", ATTR{idProduct}=="0102", MODE="0664", GROUP="plugdev", TAG+="uaccess"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=IRCam
+GenericName=Thermal Camera Viewer
+Comment=Live view for the HIKMICRO / HTI 256x192 USB thermal camera
+Exec=ircam
+Icon=ircam
+Terminal=false
+Categories=Graphics;Viewer;Science;
+Keywords=thermal;infrared;camera;hikmicro;
+StartupWMClass=ircam

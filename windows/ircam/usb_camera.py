@@ -1,7 +1,9 @@
 """Direct-USB driver for the HIKMICRO / HTI 256x192 thermal camera (USB 2bdf:0102).
 
-The camera must be bound to WinUSB (install it with Zadig on the "HikCamera"
-composite parent). The protocol is documented in ../../PROTOCOL.md.
+On Windows the camera must be bound to WinUSB (install it with Zadig on the
+"HikCamera" composite parent). On Linux the uvcvideo driver is detached while the
+app runs and reattached on close; a udev rule (linux/packaging/70-ircam.rules)
+gives the logged-in user access to the device. The protocol is documented in ../../PROTOCOL.md.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ except ImportError:  # pragma: no cover
     libusb_package = None
 
 VID, PID = 0x2BDF, 0x0102
+IS_LINUX = sys.platform.startswith("linux")
 
 # UVC request codes
 SET_CUR, GET_CUR, GET_LEN = 0x01, 0x81, 0x85
@@ -71,6 +74,7 @@ class HikCamera:
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
         self._claimed: list[int] = []
+        self._detached: list[int] = []
 
     # ---------------------------------------------------------------- control
     def _ctrl(self, request: int, selector: int, index: int, data_or_len):
@@ -108,15 +112,26 @@ class HikCamera:
     def open(self):
         dev = find_device()
         if dev is None:
-            raise CameraNotFound("Thermal camera (2bdf:0102) not found. Is it plugged in "
-                                 "and bound to the WinUSB driver?")
+            raise CameraNotFound("Thermal camera (2bdf:0102) not found. Is it plugged in" +
+                                 ("?" if IS_LINUX else " and bound to the WinUSB driver?"))
         self.dev = dev
-        if sys.platform.startswith("linux"):
+        try:
+            self._open_claimed(dev)
+        except usb.core.USBError as e:
+            if IS_LINUX and e.errno == 13:
+                raise PermissionError(
+                    "No permission to open the camera (2bdf:0102). Install the udev rule "
+                    "(the .deb does this), then unplug and replug the camera.") from e
+            raise
+
+    def _open_claimed(self, dev):
+        if IS_LINUX:
             for i in (0, STREAM_INTF):
                 try:
                     if dev.is_kernel_driver_active(i):
                         dev.detach_kernel_driver(i)
-                except (usb.core.USBError, NotImplementedError):
+                        self._detached.append(i)
+                except NotImplementedError:
                     pass
         try:
             cfg = dev.get_active_configuration()
@@ -173,6 +188,13 @@ class HikCamera:
                 pass
         self._claimed.clear()
         usb.util.dispose_resources(self.dev)
+        # Linux: hand the camera back to uvcvideo so other apps see the webcam again.
+        for i in self._detached:
+            try:
+                self.dev.attach_kernel_driver(i)
+            except (usb.core.USBError, NotImplementedError):
+                pass
+        self._detached.clear()
         self.dev = None
 
     # ---------------------------------------------------------------- streaming

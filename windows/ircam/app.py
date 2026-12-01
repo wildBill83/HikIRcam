@@ -271,8 +271,10 @@ class MainWindow(QMainWindow):
             self.view.placeholder = "Starting stream…"
             self.view.update()
         except CameraNotFound:
+            hint = ("it must use the WinUSB driver - see README" if sys.platform == "win32"
+                    else "USB 2bdf:0102")
             self.view.placeholder = ("Waiting for camera…\n\nPlug in the thermal camera "
-                                     "(it must use the WinUSB driver - see README).")
+                                     f"({hint}).")
             self.view.image = None
             self.view.update()
         except Exception as e:  # noqa: BLE001
@@ -400,6 +402,7 @@ class MainWindow(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("IRCam")
+    app.setDesktopFileName("ircam")  # Linux: match ircam.desktop for the taskbar icon
     w = MainWindow()
     w.show()
     sys.exit(app.exec())

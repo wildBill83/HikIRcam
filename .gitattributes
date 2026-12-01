@@ -3,3 +3,5 @@ gradlew text eol=lf
 *.bat text eol=crlf
 *.bin binary
 *.jar binary
+*.sh text eol=lf
+linux/packaging/* text eol=lf
